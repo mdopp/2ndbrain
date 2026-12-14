@@ -556,10 +556,13 @@ und eine beim Kopieren zerbrochene Adresse fallen schon hier auf), Abruf (Status
 Scheiterns: abgelehnt, nicht gefunden, Zertifikat, Proxy, Name, Zeitlimit, Verbindung, Datei), Inhalt
 (Kalender oder Webseite), Termine (Anzahl, davon in den nächsten 30 Tagen; „nur Gebucht/Frei“ veröffentlicht).
 Je Schritt Ursache und Ausweg, dieselbe Form wie `modell --diagnose`. Der Abruf der Automatik nutzt dieselbe
-Einordnung und meldet Ursache und Ausweg statt nur der Ausnahme. Zertifikate: geprüft wird gegen die des
-Systems *und* die mitgelieferte Liste (certifi, sonst die von pip) – Windows lädt Stammzertifikate erst bei
-Bedarf nach, Python sieht nur die schon geladenen und scheiterte sonst auf einem frischen Rechner an gültigen
-Servern. Abgeschaltet wird die Prüfung nie.
+Einordnung und meldet Ursache und Ausweg statt nur der Ausnahme. Zertifikate (seit 0.14.2 drei Prüf-Wege, der
+erste, der anerkennt, gilt): 1. die Prüfung des Betriebssystems (truststore, sonst das von pip mitgebrachte) –
+dieselbe wie im Browser; sie kennt das Zertifikat eines Schutzprogramms, das Verbindungen auf dem Firmenrechner
+selbst aufbricht (mit und ohne VPN), und lädt Stammzertifikate nach, die Windows erst bei Bedarf holt;
+2. Pythons Prüfung mit den Zertifikaten des Systems und der mitgelieferten Liste (certifi); 3. wie 2 ohne die
+seit Python 3.13 strengere Formprüfung. Scheitern alle, nennt die Prüfung je Weg den Grund. Abgeschaltet wird
+die Prüfung nie.
 
 **Kanon.** `kanon.py` ist eine Leseschicht mit allgemeinem Modell (Kontexte mit Owner und Subdomäne,
 Fachbegriffe, Teams, Externe, Nachrichten, Beziehungen, Abläufe) und Adaptern: `domain-atlas` und

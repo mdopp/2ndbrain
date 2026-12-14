@@ -57,12 +57,11 @@ ARTEN = {
             f"Den ICS-Link frisch kopieren (ganz, ohne Umbruch) und eintragen: {NEU_EINTRAGEN}."),
     "server": ("Der Kalender-Server hat selbst einen Fehler gemeldet (5xx) oder bremst (429).",
                "Nichts zu tun – der nächste Lauf versucht es wieder. Hält es Stunden an, den Kalender im Browser prüfen."),
-    "zertifikat": ("Die verschlüsselte Verbindung kam nicht zustande: das Zertifikat der Gegenseite wurde nicht "
-                   "anerkannt. In Firmennetzen bricht oft ein Proxy die Verbindung auf und zeigt sein eigenes "
-                   "Zertifikat, das dieses Python nicht kennt.",
-                   "Außerhalb des Firmennetzes (oder ohne VPN) noch einmal prüfen. Geht es dort, muss das "
-                   "Firmen-Stammzertifikat für Python bekannt sein (Umgebungsvariable SSL_CERT_FILE) – oder den "
-                   "Kalender als .ics-Datei eintragen, die ein anderes Programm aktuell hält."),
+    "zertifikat": ("Die verschlüsselte Verbindung kam nicht zustande: das Zertifikat der Gegenseite wurde auf keinem "
+                   "Prüf-Weg anerkannt – auch nicht von der Prüfung des Betriebssystems, die der Browser nutzt.",
+                   "Die Adresse im Browser dieses Rechners öffnen: Warnt auch er, liegt es am Server oder an der "
+                   "Adresse. Lädt er den Kalender ohne Warnung, die Zeile „Versucht – …“ weitergeben; bis dahin "
+                   "den Kalender als .ics-Datei eintragen, die ein anderes Programm aktuell hält."),
     "proxy": ("Ein Proxy verlangt eine Anmeldung (407) oder lässt die Verbindung nicht durch.",
               "Den Proxy für Python eintragen (Umgebungsvariable HTTPS_PROXY) oder außerhalb des Firmennetzes prüfen."),
     "name": ("Der Rechnername in der Adresse lässt sich nicht auflösen: keine Verbindung ins Netz, DNS gesperrt – "
@@ -111,21 +110,68 @@ def einordnen(e: BaseException) -> dict:
     return {"art": art, "ursache": ursache, "ausweg": ausweg, "meldung": text}
 
 
-def zertifikate() -> tuple[ssl.SSLContext, str]:
-    """Der Pruef-Kontext fuer https: die Zertifikate des Systems UND die mitgelieferte Liste (certifi, sonst
-    die von pip). Windows laedt Stammzertifikate erst nach, wenn ein Windows-Programm sie braucht - Python
-    sieht nur, was schon da ist, und scheitert auf einem frischen Rechner an voellig gueltigen Servern
-    ("unable to get local issuer certificate"). Geprueft wird immer; abgeschaltet wird die Pruefung nie.
-    (kontext, woher) - woher: "System + certifi" oder "System"."""
-    ctx = ssl.create_default_context()
-    for modul in ("certifi", "pip._vendor.certifi"):
+def zertifikate() -> list[tuple[str, ssl.SSLContext]]:
+    """Die Pruef-Wege fuer https, der Reihe nach - der erste, der das Zertifikat anerkennt, gilt. Geprueft
+    wird immer; abgeschaltet wird die Pruefung nie.
+
+      1. die Pruefung des Betriebssystems (truststore, sonst das von pip mitgebrachte): dieselbe, die der
+         Browser nutzt. Sie kennt, was die Firma auf dem Rechner eingerichtet hat - auch das Zertifikat eines
+         Schutzprogramms, das Verbindungen auf dem Geraet selbst aufbricht (das wirkt mit und ohne VPN) -, und
+         laedt Stammzertifikate nach, die Windows erst bei Bedarf holt.
+      2. Pythons eigene Pruefung mit den Zertifikaten des Systems und der mitgelieferten Liste (certifi).
+      3. wie 2, ohne die seit Python 3.13 strengere Formpruefung - an ihr scheitern manche Firmen-Zertifikate,
+         obwohl die Kette stimmt.
+    """
+    import importlib
+    wege: list[tuple[str, ssl.SSLContext]] = []
+    for modul in ("truststore", "pip._vendor.truststore"):
         try:
-            import importlib
-            ctx.load_verify_locations(cafile=importlib.import_module(modul).where())
-            return ctx, "System + mitgelieferte Zertifikate"
-        except Exception:                            # noqa: BLE001 - dann eben nur das System
+            wege.append(("Prüfung des Betriebssystems", importlib.import_module(modul).SSLContext(ssl.PROTOCOL_TLS_CLIENT)))
+            break
+        except Exception:                            # noqa: BLE001 - dann ohne diesen Weg
             continue
-    return ctx, "nur Zertifikate des Systems"
+
+    def eigene(streng: bool) -> ssl.SSLContext:
+        ctx = ssl.create_default_context()
+        for modul in ("certifi", "pip._vendor.certifi"):
+            try:
+                ctx.load_verify_locations(cafile=importlib.import_module(modul).where())
+                break
+            except Exception:                        # noqa: BLE001 - dann nur das System
+                continue
+        if not streng:
+            ctx.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+        return ctx
+
+    wege.append(("System + mitgelieferte Zertifikate", eigene(True)))
+    if getattr(ssl, "VERIFY_X509_STRICT", 0) and wege[-1][1].verify_flags & ssl.VERIFY_X509_STRICT:
+        wege.append(("ohne strenge Formprüfung", eigene(False)))
+    return wege
+
+
+def _zertifikat_fehler(e: BaseException) -> bool:
+    return isinstance(e, ssl.SSLError) or isinstance(getattr(e, "reason", None), ssl.SSLError) or "CERTIFICATE_VERIFY_FAILED" in str(e)
+
+
+def _oeffnen(anfrage: Request):
+    """Der Reihe nach ueber die Pruef-Wege; nur ein Zertifikat-Fehler fuehrt zum naechsten. Scheitern alle,
+    traegt die Ausnahme in `wege`, was jeder Weg gesagt hat."""
+    gesagt: list[str] = []
+    letzte: BaseException | None = None
+    for name, ctx in zertifikate():
+        try:
+            r = urlopen(anfrage, timeout=ZEITLIMIT_S, context=ctx)
+            r.pruefweg = name
+            return r
+        except Exception as e:                       # noqa: BLE001
+            if not _zertifikat_fehler(e):
+                raise
+            grund = getattr(e, "reason", e)
+            gesagt.append(f"{name}: {' '.join(ohne_adresse(getattr(grund, 'verify_message', None) or grund).split())[:220]}")
+            letzte = e
+    assert letzte is not None
+    letzte.wege = gesagt
+    raise letzte
 
 
 def holen(url: str) -> tuple[str, dict]:
@@ -135,11 +181,11 @@ def holen(url: str) -> tuple[str, dict]:
     if url.lower().startswith("webcal://"):
         url = "https://" + url[len("webcal://"):]
     if re.match(r"^https?://", url, re.I):
-        with urlopen(Request(url, headers={"User-Agent": AGENT, "Accept": "text/calendar, */*"}), timeout=ZEITLIMIT_S,
-                     context=zertifikate()[0]) as r:
+        with _oeffnen(Request(url, headers={"User-Agent": AGENT, "Accept": "text/calendar, */*"})) as r:
             roh = r.read()
             return roh.decode("utf-8", errors="replace"), {"status": r.status, "typ": str(r.headers.get("Content-Type") or ""),
-                                                           "bytes": len(roh), "sekunden": round(time.monotonic() - start, 1)}
+                                                           "bytes": len(roh), "sekunden": round(time.monotonic() - start, 1),
+                                                           "pruefweg": getattr(r, "pruefweg", "")}
     path = Path(url[7:] if url.lower().startswith("file://") else url).expanduser()
     if not path.is_absolute():
         path = vp.VAULT / path                                 # relativ zum Vault
@@ -236,11 +282,12 @@ def diagnose(url: str | None = None, *, heute: date | None = None, _holen=holen)
         text, info = _holen(adresse)
     except Exception as e:                           # noqa: BLE001 - jede Art von Scheitern wird eingeordnet
         r = einordnen(e)
-        womit = f"; geprüft mit: {zertifikate()[1]}" if r["art"] == "zertifikat" else ""
-        schritt("abruf", False, f"{r['ursache']} ({r['meldung']}{womit})", r["ausweg"])
+        wege = getattr(e, "wege", None)
+        schritt("abruf", False, f"{r['ursache']} " + ("Versucht – " + " | ".join(wege) if wege else f"({r['meldung']})"), r["ausweg"])
         return rest()
     schritt("abruf", True, (f"HTTP {info['status']} · " if info["status"] else "") + f"{info['typ'] or 'ohne Typangabe'} · "
-            f"{info['bytes'] / 1024:.0f} KB in {info['sekunden']} s")
+            f"{info['bytes'] / 1024:.0f} KB in {info['sekunden']} s"
+            + (f" · Zertifikat anerkannt über: {info['pruefweg']}" if info.get("pruefweg") else ""))
 
     anfang = text.lstrip("﻿ \r\n\t")[:400]
     if not anfang.upper().startswith("BEGIN:VCALENDAR"):

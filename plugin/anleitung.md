@@ -412,7 +412,7 @@ es beim nächsten Lauf. Unterwegs erreicht das Handy den Modell-Server zum Beisp
 | Prüfmodell (Nachbereitung) | die zweite Stufe (siehe oben); leer = keine Prüfung |
 | Protokoll-Vorlage | wo die Vorlage liegt – und „Bearbeiten“ |
 | Kanon | das fachliche Modell (Domain Atlas oder YAML-Datei) |
-| Kalender | die iCal-Adresse; sie liegt im Obsidian-Schlüsselbund, nicht im Vault. **„Prüfen“** ruft den Kalender ab und sagt Schritt für Schritt, was klappt: Adresse (Rechner, Länge, Fingerabdruck – die Adresse selbst wird nie gezeigt), Abruf, Inhalt, Termine – mit Ursache und Ausweg. **„Erst prüfen“** testet eine neue Adresse, bevor du sie speicherst |
+| Kalender | die iCal-Adresse; sie liegt im Obsidian-Schlüsselbund, nicht im Vault. **„Prüfen“** ruft den Kalender ab und sagt Schritt für Schritt, was klappt: Adresse (Rechner, Länge, Fingerabdruck – die Adresse selbst wird nie gezeigt), Abruf, Inhalt, Termine – mit Ursache und Ausweg. **„Erst prüfen“** testet eine neue Adresse, bevor du sie speicherst. **„Im Browser öffnen“** öffnet die gespeicherte Adresse zur Gegenprobe (der Browser zeigt sie dann an); darunter der Weg zu den Outlook-Einstellungen, wo der ICS-Link steht |
 | Systemübersicht (LikeC4) | Ordner des Systemmodells, Start mit Obsidian |
 
 ## Sicherheit und Vertrauen

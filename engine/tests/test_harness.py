@@ -1405,8 +1405,14 @@ def t_kalender_pruefen_sagt_woran_es_liegt():
     ok(s["abruf"]["ok"] is False and "404/410" in s["abruf"]["detail"] and "frisch kopieren" in s["abruf"]["ausweg"]
        and s["inhalt"]["ok"] is None, f"nicht gefunden, der Rest ungeprueft: {s}")
     ok("zurückgezogen" in lauf(HTTPError(adresse, 403, "Forbidden", None, None))["abruf"]["detail"], "abgelehnt")
-    s = lauf(URLError(ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")))
-    ok("Zertifikat" in s["abruf"]["detail"] and "geprüft mit:" in s["abruf"]["detail"] and "SSL_CERT_FILE" in s["abruf"]["ausweg"], f"Zertifikat: {s}")
+    abgelehnt = URLError(ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"))
+    abgelehnt.wege = ["Prüfung des Betriebssystems: nicht vertraut", "System + mitgelieferte Zertifikate: unable to get local issuer"]
+    s = lauf(abgelehnt)
+    ok("auf keinem Prüf-Weg anerkannt" in s["abruf"]["detail"] and "Versucht – Prüfung des Betriebssystems: nicht vertraut | System" in s["abruf"]["detail"]
+       and "im Browser dieses Rechners" in s["abruf"]["ausweg"], f"Zertifikat: jeder Weg mit seinem Grund: {s}")
+    wege = [n for n, _ in kp.zertifikate()]
+    ok(wege[-1] != "Prüfung des Betriebssystems" and "System + mitgelieferte Zertifikate" in wege, f"Pruef-Wege, das Betriebssystem zuerst (wenn da): {wege}")
+    ok(all(c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname for _, c in kp.zertifikate()), "kein Weg schaltet die Pruefung ab")
     eq([kp.einordnen(e)["art"] for e in (URLError(OSError(11001, "getaddrinfo failed")), TimeoutError("timed out"),
                                           FileNotFoundError(2, "x"), HTTPError(adresse, 503, "x", None, None), ConnectionRefusedError(10061, "x"))],
        ["name", "zeit", "datei", "server", "verbindung"], "Arten:")

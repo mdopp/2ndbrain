@@ -162,7 +162,7 @@ const REGELN: Regel[] = [
       + "Abruf, Inhalt, Termine), was klappt und was nicht." },
   { schritt: "kalender", muster: /CERTIFICATE_VERIFY_FAILED|SSLCertVerificationError/,
     text: "Das Zertifikat des Kalender-Servers wurde nicht anerkannt – das vergeht nicht von selbst. Engine aktualisieren "
-      + "(ab 0.14.1 bringt sie die nötigen Stammzertifikate mit), dann Einstellungen → 2ndBrain → Kalender → „Prüfen“." },
+      + "(ab 0.14.2 prüft sie wie der Browser über das Betriebssystem), dann Einstellungen → 2ndBrain → Kalender → „Prüfen“." },
   { schritt: "kalender", muster: /HTTP Error (401|403|404|410)/,
     text: "Der Kalender lehnt die Adresse ab (zurückgezogen oder neu veröffentlicht?): die aktuelle iCal-Adresse unter "
       + "Einstellungen → 2ndBrain → Kalender eintragen." },

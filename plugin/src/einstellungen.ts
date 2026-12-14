@@ -429,7 +429,27 @@ export class SecondBrainSettingTab extends PluginSettingTab {
         .setDesc("Ruft den Kalender jetzt ab und sagt Schritt für Schritt, was klappt und was nicht. Die Adresse wird dabei "
           + "nicht angezeigt – nur der Rechner, ihre Länge und ein Fingerabdruck zum Vergleichen zwischen Geräten.")
         .addButton((b) => b.setButtonText("Prüfen").setCta().onClick(() => void pruefen(b)));
+      // Die Gegenprobe: dieselbe Adresse im Browser dieses Rechners. Laedt er den Kalender ohne Warnung, liegt
+      // ein Fehler nicht an der Adresse. Das Plugin zeigt sie dabei nicht - der Browser schon (Adresszeile, Verlauf).
+      new Setting(el)
+        .setName("Im Browser öffnen")
+        .setDesc("Öffnet die gespeicherte Adresse im Browser dieses Rechners – zur Gegenprobe (lädt er eine .ics-Datei "
+          + "ohne Warnung?) und um sie wiederzusehen. Der Browser zeigt die Adresse an und merkt sie sich im Verlauf.")
+        .addButton((b) => b.setButtonText("Öffnen").onClick(async () => {
+          const datei = inKeychain ? null : await this.plugin.readVaultConfig(CAL_CONFIG);
+          const url = (inKeychain ? this.plugin.calendarSecret() : String(datei?.ical_url ?? "")).trim();
+          if (calendarSourceKind(url) !== "web") {
+            new Notice("Die gespeicherte Adresse ist keine Web-Adresse (eine .ics-Datei öffnet der Browser nicht).");
+            return;
+          }
+          window.open(url.replace(/^webcal:\/\//i, "https://"));
+        }));
     }
+    const hilfe = new Setting(el).setName("Woher kommt die Adresse?");
+    hilfe.descEl.appendText("Outlook im Web: Einstellungen → Kalender → Freigegebene Kalender → „Kalender veröffentlichen“ – dort "
+      + "steht auch für einen schon veröffentlichten Kalender der ICS-Link. ");
+    hilfe.descEl.createEl("a", { text: "Outlook-Einstellungen öffnen",
+                                 href: "https://outlook.office.com/calendar/options/calendar/SharedCalendars" });
     let value = "";
     new Setting(el)
       .setName(inKeychain ? "Neue Adresse" : "Adresse eintragen")
