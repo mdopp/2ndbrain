@@ -86,6 +86,8 @@ GRUPPEN = [
         ("firma-neu", "anlegen", ["companies"], "\"<Name>\": Firma anlegen"),
         ("reihe-neu", "reihen", ["--neu"], "\"<Name>\" [--kind weekly] [--keywords a,b]: Reihe anlegen"),
         ("umbenennen", "umbenennen", [], "<alt> <neu>: vault-weit umbenennen (--dry-run)"),
+        ("kalender-pruefen", "kalender_pruefen", [], "die Kalender-Adresse Schritt fuer Schritt pruefen, ohne sie anzuzeigen:\n"
+                                                      "Form, Abruf, Inhalt, Termine - mit Ursache und Ausweg (--json | --stdin)"),
         ("rueckfragen", "rueckfragen", [], "offene Rueckfragen (list | add | resolve | abhaken [--json --mit-modell])"),
         ("punkt", "aendern", [], "einen offenen Punkt aendern, mit Hinweis an der Quelle\n"
                                  "(--pfad P --line N --text T --als erledigt|verworfen|hinweis [--hinweis H] [--log])"),

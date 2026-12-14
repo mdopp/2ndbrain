@@ -53,6 +53,12 @@ test("Hinweise: bekannte Fälle mit Ausweg, der erste Treffer gilt, Unbekanntes 
   const h = (step: string, detail: string, traceback?: string) => hinweis({ step, ok: false, detail, traceback });
   assert.match(h("kalender", KALENDER_FEHLT) ?? "", /Einstellungen → 2ndBrain → Kalender.*je Gerät/s);
   assert.match(h("kalender", "ERROR fetching calendar: HTTPError: HTTP Error 404: Not Found") ?? "", /lehnt die Adresse ab/);
+  // eine alte Engine meldet nur die Ausnahme: das Zertifikat ist kein "gerade nicht erreichbar"
+  assert.match(h("kalender", "ERROR fetching calendar: URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed>") ?? "",
+               /vergeht nicht von selbst.*Engine aktualisieren/s);
+  // die neue Engine nennt Ursache und Ausweg selbst - das Plugin zeigt nur noch den Weg zur Prüfung
+  assert.match(h("kalender", "ERROR fetching calendar: HTTP 404 Not Found\nUrsache: Unter dieser Adresse …\nAusweg: Den ICS-Link frisch kopieren …") ?? "",
+               /Kalender → „Prüfen“/);
   assert.match(h("kalender", "ERROR fetching calendar: URLError: <urlopen error [Errno 8] nodename nor servname provided>") ?? "",
                /nicht erreichbar/);
   assert.match(h("kalender", "ERROR fetching calendar: FileNotFoundError: [Errno 2] No such file or directory: '/x/k.ics'") ?? "",

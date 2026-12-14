@@ -25,7 +25,6 @@ import json
 import re
 from pathlib import Path
 from datetime import date, datetime, timedelta
-from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -113,21 +112,19 @@ def source_kind(url: str) -> str:
 def fetch_ics(url=None):
     """Kalender holen: https/http, webcal (= https), file:// oder Pfad zu einer .ics-Datei.
     Die Adresse wirkt wie ein Schluessel - sie erscheint in keiner Meldung."""
+    import kalender_pruefen                      # derselbe Abruf und dieselbe Einordnung wie die Pruefung
     url = (url or load_calendar_config()["ical_url"]).strip()
     try:
-        if url.lower().startswith("webcal://"):
-            url = "https://" + url[len("webcal://"):]
-        if re.match(r"^https?://", url, re.I):
-            with urlopen(url, timeout=20) as response:
-                return response.read().decode('utf-8', errors='replace')
-        path = Path(url[7:] if url.lower().startswith("file://") else url).expanduser()
-        if not path.is_absolute():
-            path = vp.VAULT / path                             # relativ zum Vault
-        return path.read_text(encoding="utf-8", errors="replace")
+        return kalender_pruefen.holen(url)[0]
     except Exception as e:
-        # die Adresse ist ein Zugangsschluessel - nie in eine Meldung
-        ohne_adresse = re.sub(r"(https?|webcal)://[^\s]+", "<Adresse>", str(e))
-        print(f"ERROR fetching calendar: {type(e).__name__}: {ohne_adresse}", file=sys.stderr)
+        # die Adresse ist ein Zugangsschluessel - nie in eine Meldung. Was schiefging, sagt die Einordnung:
+        # Ursache und Ausweg statt nur des Namens der Ausnahme.
+        r = kalender_pruefen.einordnen(e)
+        print(f"ERROR fetching calendar: {r['meldung']}", file=sys.stderr)
+        print(f"Ursache: {r['ursache']}", file=sys.stderr)
+        print(f"Ausweg: {r['ausweg']}", file=sys.stderr)
+        print("Genauer: Einstellungen → 2ndBrain → Kalender → „Adresse prüfen“ (oder `2ndbrain kalender-pruefen`).",
+              file=sys.stderr)
         sys.exit(1)
 
 

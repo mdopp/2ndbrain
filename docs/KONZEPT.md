@@ -548,6 +548,19 @@ BYMONTHDAY, BYMONTH, WKST), RDATE, EXDATE, verschobene und abgesagte Einzeltermi
 Quelle: https, webcal oder eine .ics-Datei (Outlook, Google, iCloud, Nextcloud …). `kalender.py`
 schreibt `archive/calendar/events.json` (Vorbereitung, Plugin) und `kalender.md` (zum Lesen).
 
+*Wenn der Abruf scheitert* (seit 0.14.1, `kalender_pruefen.py`): Die Adresse wird nie gezeigt, also muss die
+Prüfung sagen, was man sonst an ihr ablesen würde. `2ndbrain kalender-pruefen` (im Plugin: Einstellungen →
+Kalender → „Prüfen“, für eine neue Adresse „Erst prüfen“ – sie geht über stdin, nie als Argument) geht vier
+Schritte: Adresse (Quelle, Art, Rechner, Länge, Fingerabdruck zum Vergleichen zwischen Geräten; der HTML-Link
+und eine beim Kopieren zerbrochene Adresse fallen schon hier auf), Abruf (Status, Dauer – oder die Art des
+Scheiterns: abgelehnt, nicht gefunden, Zertifikat, Proxy, Name, Zeitlimit, Verbindung, Datei), Inhalt
+(Kalender oder Webseite), Termine (Anzahl, davon in den nächsten 30 Tagen; „nur Gebucht/Frei“ veröffentlicht).
+Je Schritt Ursache und Ausweg, dieselbe Form wie `modell --diagnose`. Der Abruf der Automatik nutzt dieselbe
+Einordnung und meldet Ursache und Ausweg statt nur der Ausnahme. Zertifikate: geprüft wird gegen die des
+Systems *und* die mitgelieferte Liste (certifi, sonst die von pip) – Windows lädt Stammzertifikate erst bei
+Bedarf nach, Python sieht nur die schon geladenen und scheiterte sonst auf einem frischen Rechner an gültigen
+Servern. Abgeschaltet wird die Prüfung nie.
+
 **Kanon.** `kanon.py` ist eine Leseschicht mit allgemeinem Modell (Kontexte mit Owner und Subdomäne,
 Fachbegriffe, Teams, Externe, Nachrichten, Beziehungen, Abläufe) und Adaptern: `domain-atlas` und
 `einfach` (eine YAML-Datei, Vorlage `kanon.example.yaml`). Das Regelwerk (Präfixe, Texte,

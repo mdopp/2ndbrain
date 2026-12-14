@@ -5,6 +5,7 @@ import type { Wartend } from "./core/nacherfassen";
 import type { SkillRecipe } from "./core/rezepte";
 import { CAL_CONFIG, Json, LLM_CONFIG, LOCAL_CONFIG, PROTOKOLL_VORLAGE, calendarSourceKind, getPath } from "./konfiguration";
 import { ABLEITUNG_STAND, angebotFaellig, neuaufbauZeilen } from "./core/neuaufbau";
+import { diagnoseZeilen } from "./core/automatik";
 import { NeuaufbauModal } from "./views/neuaufbau";
 import { RollenModal } from "./views/rollen";
 
@@ -401,14 +402,54 @@ export class SecondBrainSettingTab extends PluginSettingTab {
       status.setDesc("Keine Adresse – unten eintragen (Outlook: veröffentlichter ICS-Link, Google: geheime Adresse im "
         + "iCal-Format, iCloud: webcal://…).");
     }
+    // Pruefen, ohne die Adresse zu zeigen: Form (Rechner, Laenge, Fingerabdruck), Abruf, Inhalt, Termine -
+    // je Schritt mit Ursache und Ausweg (`2ndbrain kalender-pruefen`).
+    let ergebnis: HTMLElement | null = null;
+    const pruefen = async (knopf: { setDisabled(d: boolean): unknown }, probe?: string): Promise<void> => {
+      if (!ergebnis) return;
+      knopf.setDisabled(true);
+      ergebnis.empty();
+      ergebnis.createDiv({ cls: "sb-muted", text: "Die Engine ruft den Kalender ab …" });
+      const schritte = await this.plugin.kalenderPruefen(probe);
+      knopf.setDisabled(false);
+      ergebnis.empty();
+      if (!schritte) {
+        ergebnis.createDiv({ cls: "sb-fehler", text: "Die Engine hat nicht geantwortet – oben unter „Engine“ prüfen (Aktualisieren?)." });
+        return;
+      }
+      for (const z of diagnoseZeilen(schritte)) {
+        ergebnis.createDiv({ cls: `sb-auto-schritt${z.ok === null ? " sb-muted" : z.ok ? "" : " sb-fehler"}`, text: `${z.marke} ${z.text}` });
+        if (z.ausweg) ergebnis.createDiv({ cls: "sb-auto-ausweg", text: z.ausweg });
+      }
+      if (schritte.every((s) => s.ok)) ergebnis.createDiv({ cls: "sb-muted", text: "Alles in Ordnung – der nächste Lauf der Automatik holt die Termine." });
+    };
+    if (this.plugin.desktop && (inKeychain || inFile)) {
+      new Setting(el)
+        .setName("Adresse prüfen")
+        .setDesc("Ruft den Kalender jetzt ab und sagt Schritt für Schritt, was klappt und was nicht. Die Adresse wird dabei "
+          + "nicht angezeigt – nur der Rechner, ihre Länge und ein Fingerabdruck zum Vergleichen zwischen Geräten.")
+        .addButton((b) => b.setButtonText("Prüfen").setCta().onClick(() => void pruefen(b)));
+    }
     let value = "";
     new Setting(el)
       .setName(inKeychain ? "Neue Adresse" : "Adresse eintragen")
-      .setDesc("Wirkt wie ein Schlüssel – wird nie angezeigt. Gespeichert im Obsidian-Schlüsselbund.")
+      .setDesc("Wirkt wie ein Schlüssel – wird nie angezeigt. Gespeichert im Obsidian-Schlüsselbund. „Erst prüfen“ "
+        + "testet die eingegebene Adresse, ohne sie zu speichern.")
       .addText((t) => {
         t.inputEl.type = "password";
         t.setPlaceholder("https://… oder webcal://…").onChange((v) => { value = v; });
       })
+      .addButton((b) => b.setButtonText("Erst prüfen").onClick(() => {
+        if (!this.plugin.desktop) {
+          new Notice("Prüfen geht am Desktop – dort ruft die Engine den Kalender ab.");
+          return;
+        }
+        if (!value.trim()) {
+          new Notice("Erst die Adresse ins Feld einfügen.");
+          return;
+        }
+        void pruefen(b, value);
+      }))
       .addButton((b) => b.setButtonText("Speichern").onClick(() => {
         if (!calendarSourceKind(value)) {
           new Notice("Das sieht nicht nach einer Kalender-Adresse aus (https://, webcal:// oder .ics-Datei).");
@@ -420,6 +461,7 @@ export class SecondBrainSettingTab extends PluginSettingTab {
         void this.plugin.refreshPaths();
         this.display();
       }));
+    ergebnis = el.createDiv({ cls: "sb-auto sb-kalender-pruefung" });
   }
 
   // ---------------------------------------------------------- LikeC4

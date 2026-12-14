@@ -1373,6 +1373,53 @@ def t_durchsprechen_nur_mit_beleg():
     ok("## 20.11.2026 – Durchgesprochen: Hand Kind" in (_VAULT / "reports" / "geprueft.md").read_text(encoding="utf-8"), "im Bericht")
 
 
+def t_kalender_pruefen_sagt_woran_es_liegt():
+    """Kalender pruefen: je Schritt Ursache und Ausweg, die Adresse steht in keiner Zeile; ein abgelehnter
+    Abruf, ein fremdes Zertifikat, eine Webseite statt eines Kalenders und "nur Gebucht" werden unterschieden."""
+    import json
+    import ssl
+    from datetime import date as _date
+    from urllib.error import HTTPError, URLError
+
+    import kalender_pruefen as kp
+    heute = _date(2026, 12, 14)
+    adresse = "https://kalender.example.org/owa/calendar/geheim-0815/reachcalendar.ics"
+    termin = lambda titel: f"BEGIN:VEVENT\r\nUID:{titel}\r\nDTSTART:20261216T090000Z\r\nDTEND:20261216T100000Z\r\nSUMMARY:{titel}\r\nEND:VEVENT\r\n"   # noqa: E731
+    ics = lambda *titel: "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + "".join(termin(t) for t in titel) + "END:VCALENDAR\r\n"   # noqa: E731
+    info = {"status": 200, "typ": "text/calendar", "bytes": 2048, "sekunden": 0.3}
+
+    def lauf(antwort, url=adresse):
+        def holen(_url):
+            if isinstance(antwort, BaseException):
+                raise antwort
+            return antwort, info
+        s = kp.diagnose(url, heute=heute, _holen=holen)
+        ok("geheim-0815" not in json.dumps(s, ensure_ascii=False), f"die Adresse steht in keiner Zeile: {s}")
+        return {x["schritt"]: x for x in s}
+
+    s = lauf(ics("Hallenrunde", "Jourfix"))
+    eq([s[k]["ok"] for k in ("adresse", "abruf", "inhalt", "termine")], [True, True, True, True], "alles gut:")
+    ok("auf kalender.example.org" in s["adresse"]["detail"] and "Fingerabdruck" in s["adresse"]["detail"]
+       and "2 Termine, davon 2 in den nächsten 30 Tagen" in s["termine"]["detail"], f"Form und Zahlen: {s}")
+    s = lauf(HTTPError(adresse, 404, "Not Found", None, None))
+    ok(s["abruf"]["ok"] is False and "404/410" in s["abruf"]["detail"] and "frisch kopieren" in s["abruf"]["ausweg"]
+       and s["inhalt"]["ok"] is None, f"nicht gefunden, der Rest ungeprueft: {s}")
+    ok("zurückgezogen" in lauf(HTTPError(adresse, 403, "Forbidden", None, None))["abruf"]["detail"], "abgelehnt")
+    s = lauf(URLError(ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")))
+    ok("Zertifikat" in s["abruf"]["detail"] and "geprüft mit:" in s["abruf"]["detail"] and "SSL_CERT_FILE" in s["abruf"]["ausweg"], f"Zertifikat: {s}")
+    eq([kp.einordnen(e)["art"] for e in (URLError(OSError(11001, "getaddrinfo failed")), TimeoutError("timed out"),
+                                          FileNotFoundError(2, "x"), HTTPError(adresse, 503, "x", None, None), ConnectionRefusedError(10061, "x"))],
+       ["name", "zeit", "datei", "server", "verbindung"], "Arten:")
+    s = lauf("<!DOCTYPE html><html><body>Anmelden</body></html>")
+    ok(s["inhalt"]["ok"] is False and "Webseite, kein Kalender" in s["inhalt"]["detail"] and "ICS-Link" in s["inhalt"]["ausweg"], f"Webseite: {s}")
+    s = lauf(ics("Busy", "Gebucht", "Busy"))
+    ok(s["termine"]["ok"] is False and "nur „Gebucht/Frei“" in s["termine"]["detail"] and "alle Details" in s["termine"]["ausweg"], f"nur Verfuegbarkeit: {s}")
+    s = lauf(ics("Hallenrunde"), url=adresse.replace("reachcalendar.ics", "calendar.html"))
+    ok(s["adresse"]["ok"] is False and ".html" in s["adresse"]["detail"] and s["abruf"]["ok"] is None, f"der HTML-Link faellt vor dem Abruf auf: {s}")
+    ok(lauf(ics("x"), url="quatsch")["adresse"]["ok"] is False and lauf(ics("x"), url="  ")["adresse"]["ok"] is False, "unbrauchbar und leer")
+    ok("<Adresse>" in kp.ohne_adresse(f"Fehler bei {adresse} gemeldet") and "geheim" not in kp.ohne_adresse(f"x {adresse}"), "Adresse aus Meldungen")
+
+
 def t_pruefung_schliesst_nur_mit_beleg():
     """Das Modell nennt, was laut Log erledigt oder ueberholt ist - geschlossen wird nur, wenn der Eintrag
     nicht aelter ist als der Punkt und der Beleg woertlich darin steht."""
@@ -1475,6 +1522,7 @@ TESTS = [
     ("pruefung: verstummt in den naechsten Terminen der Reihe -> geparkt", t_pruefung_parkt_verstummtes),
     ("pruefung: erledigt/ueberholt nur mit woertlichem Beleg aus einem juengeren Eintrag", t_pruefung_schliesst_nur_mit_beleg),
     ("einstieg: Karte (CLAUDE.md) und Themen-Verzeichnis, schreibt nur bei Aenderung", t_einstieg_karte_und_verzeichnis),
+    ("kalender-pruefen: Ursache und Ausweg je Schritt, die Adresse in keiner Zeile", t_kalender_pruefen_sagt_woran_es_liegt),
     ("aendern: Hinweis als Unterpunkt, Person, Log-Zeile, neuer Punkt", t_aendern_mit_hinweis_und_log),
     ("thema-schliessen: Punkte je Wahl, umhaengen ans Dach, Status, wieder oeffnen", t_thema_schliessen_mit_punkten),
     ("durchsprechen: nur mit Nummer und woertlichem Beleg, Frist vom Code, zwei Aenderungen am Punkt", t_durchsprechen_nur_mit_beleg),

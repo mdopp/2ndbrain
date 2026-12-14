@@ -155,6 +155,14 @@ const REGELN: Regel[] = [
   { muster: /keine Kalender-Adresse/i,
     text: "Auf diesem Gerät ist keine Kalender-Adresse eingetragen: Einstellungen → 2ndBrain → Kalender. Sie liegt im "
       + "Obsidian-Schlüsselbund und gilt je Gerät – auf jedem Rechner einmal eintragen." },
+  // Seit 0.14.1 nennt die Engine Ursache und Ausweg selbst (kalender_pruefen.einordnen) - dann nur noch der Weg
+  // zur Pruefung, die Schritt fuer Schritt zeigt, woran es liegt.
+  { schritt: "kalender", muster: /^Ausweg: /m,
+    text: "Genauer: Einstellungen → 2ndBrain → Kalender → „Prüfen“ – ruft den Kalender ab und zeigt je Schritt (Adresse, "
+      + "Abruf, Inhalt, Termine), was klappt und was nicht." },
+  { schritt: "kalender", muster: /CERTIFICATE_VERIFY_FAILED|SSLCertVerificationError/,
+    text: "Das Zertifikat des Kalender-Servers wurde nicht anerkannt – das vergeht nicht von selbst. Engine aktualisieren "
+      + "(ab 0.14.1 bringt sie die nötigen Stammzertifikate mit), dann Einstellungen → 2ndBrain → Kalender → „Prüfen“." },
   { schritt: "kalender", muster: /HTTP Error (401|403|404|410)/,
     text: "Der Kalender lehnt die Adresse ab (zurückgezogen oder neu veröffentlicht?): die aktuelle iCal-Adresse unter "
       + "Einstellungen → 2ndBrain → Kalender eintragen." },

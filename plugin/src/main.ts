@@ -451,6 +451,16 @@ export default class SecondBrainPlugin extends Plugin {
     return r && Array.isArray(r.schritte) ? r.schritte : null;
   }
 
+  /** `2ndbrain kalender-pruefen`: Form, Abruf, Inhalt, Termine - ohne die Adresse zu zeigen. Mit `probe` eine
+   *  eingegebene Adresse (ueber stdin, nie als Argument), ohne sie zu speichern. */
+  async kalenderPruefen(probe?: string): Promise<DiagnoseSchritt[] | null> {
+    if (!this.desktop) return null;
+    const r = await this.engine.json<{ ok: boolean; schritte: DiagnoseSchritt[] }>(
+      ["kalender-pruefen", "--json", ...(probe !== undefined ? ["--stdin"] : [])],
+      { timeoutMs: 2 * 60_000, ...(probe !== undefined ? { input: probe } : {}) });
+    return r && Array.isArray(r.schritte) ? r.schritte : null;
+  }
+
   /** Termine/Reihen der naechsten 14 Tage ohne Thema (fuer "Nacharbeit") - Desktop. */
   async refreshOpenTopics(): Promise<void> {
     if (!this.desktop) return;
