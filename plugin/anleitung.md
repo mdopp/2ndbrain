@@ -46,6 +46,10 @@ Die **Phase** eines Termins steht als kleines Etikett daneben: *Notizen fehlen*,
 *nachbereitet*, *entfallen*, *übersprungen* – oder *vorgemerkt*, wenn am Handy zum Nachbereiten
 vorgemerkt wurde.
 
+**Läuft sie gerade?** Dann steht in „Heute“ neben „Modell bereit“ statt des letzten Laufs „Automatik läuft
+seit 10:30 – Nachbereiten“ mit dem Schritt, bei dem sie ist – auch für Läufe, die nicht aus Obsidian
+gestartet wurden. Der letzte Lauf mit seinem Ergebnis steht erst wieder da, wenn sie fertig ist.
+
 **Wenn die Automatik „mit Fehlern“ meldet:** Klick darauf (oder Befehl „Automatik: letzter Lauf“). Das
 Fenster zeigt oben jeden gescheiterten Schritt mit der ganzen Meldung und – für bekannte Fälle – was zu
 tun ist, etwa „Kalender-Adresse auf diesem Gerät eintragen“. Bei einem unerwarteten Fehler steht darunter

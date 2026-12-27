@@ -3,7 +3,7 @@
 import { FileSystemAdapter, MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf, debounce, normalizePath, requestUrl } from "obsidian";
 import { CaptureResult as CoreCaptureResult, Wartend, anwenden, capturable, fmUpdate, vormerken } from "./core/nacherfassen";
 import { IN_ARBEIT, NACHZIEHEN, Nachziehen, inArbeit, nachziehenOffen, schreibweg } from "./core/inarbeit";
-import { AutoErgebnis, DiagnoseSchritt, LETZTER_LAUF, LetzterLauf, auswerten, gescheitert, letzterLauf, neueFehler, schrittName, zeitText } from "./core/automatik";
+import { AutoErgebnis, DiagnoseSchritt, LETZTER_LAUF, LaufStand, LetzterLauf, auswerten, gescheitert, laufStand, laufText, letzterLauf, neueFehler, schrittName, zeitText } from "./core/automatik";
 import { DauerIndex, EVENTS_JSON, SPIEGEL, TerminZeit, dauerFuer, dauerIndex } from "./core/fokus";
 import { stem } from "./core/quelle";
 import { ChatAnswer, ChatRequest, Fortschritt, ask } from "./core/chat";
@@ -190,6 +190,7 @@ export default class SecondBrainPlugin extends Plugin {
       void this.startup();
     });
     this.registerInterval(window.setInterval(() => void this.refreshLlm(), 5 * 60_000));
+    this.registerInterval(window.setInterval(() => void this.autoStandLesen(), 4000));
     // Obsidian schliesst: den Explorer mitnehmen (onunload kommt dann nicht immer)
     if (this.desktop) {
       this.registerDomEvent(window, "beforeunload", () => {
@@ -821,7 +822,7 @@ export default class SecondBrainPlugin extends Plugin {
     const auto = this.lastAuto ? ` · Auto ${zeitText(this.lastAuto.at)}` : "";
     const running = this.jobs.filter((j) => j.state === "wartet" || j.state === "läuft").length;
     const busy = running ? ` · Nachbereitung läuft (${running})` : this.engine.busy ? " · läuft …" : "";
-    this.statusEl.setText(`2ndBrain ${dot}${auto}${busy}`);
+    this.statusEl.setText(this.autoStand ? `2ndBrain ${dot} · Automatik ${laufText(this.autoStand)}` : `2ndBrain ${dot}${auto}${busy}`);
     this.statusEl.setAttr("aria-label", `Modell: ${this.llmState.detail}`);
   }
 
@@ -921,9 +922,20 @@ export default class SecondBrainPlugin extends Plugin {
       return;
     }
     if (manual) new Notice("2ndBrain: Automatik läuft …");
+    // sofort zeigen, dass sie laeuft - sonst steht in „Heute“ bis zum Ende der alte Lauf (mit seinem Fehler)
+    this.autoEigen = { seit: new Date(), schritt: "" };
+    this.autoStand = this.autoEigen;
     this.updateStatus();
+    void this.refreshViews();
+    let lauf: { code: number; stdout: string; stderr: string; seconds: number };
+    try {
+      lauf = await this.engine.run(["auto", "--json"]);
+    } finally {
+      this.autoEigen = null;
+      this.autoStand = null;
+    }
     // ohne JSON (Absturz beim Start, fehlendes Paket): die letzten Zeilen der Engine fuer „Details“
-    const { result, ausgabe } = auswerten(await this.engine.run(["auto", "--json"]));
+    const { result, ausgabe } = auswerten(lauf);
     this.dauerCache = null;                 // der Kalender kann neu sein
     const vorher = this.lastAuto;
     if (!result?.skipped) this.lastAuto = { at: new Date(), result, ausgabe };   // „laeuft bereits“ sagt nichts
@@ -944,6 +956,33 @@ export default class SecondBrainPlugin extends Plugin {
       await this.loadRisks();
       await this.refreshViews();
     }
+  }
+
+  /** Laeuft gerade eine Automatik? Die eigene (in diesem Obsidian gestartet) oder eine fremde (Aufgabenplanung,
+   *  Terminal) - aus der Sperrdatei der Engine, die auch den Schritt nennt. Alle paar Sekunden gelesen; die
+   *  Ansichten zeichnen nur neu, wenn sich die Anzeige aendert. */
+  autoStand: LaufStand | null = null;
+  private autoEigen: LaufStand | null = null;
+
+  private async autoStandLesen(): Promise<void> {
+    if (!this.desktop) return;
+    const adapter = this.app.vault.adapter;
+    let gelesen: LaufStand | null = null;
+    try {
+      const st = await adapter.stat(AUTO_LOCK);
+      if (st) gelesen = laufStand(await adapter.read(AUTO_LOCK), Date.now() - st.mtime);
+    } catch {
+      // keine Sperre
+    }
+    const neu = gelesen ?? this.autoEigen;
+    const vorher = this.autoStand;
+    const text = (s: LaufStand | null) => (s ? `${s.seit.getTime()}/${s.schritt}` : "");
+    if (text(neu) === text(vorher)) return;
+    this.autoStand = neu;
+    // ein fremder Lauf ist zu Ende: sein Ergebnis steht in der Datei der Engine
+    if (!neu && !this.autoEigen) await this.letztenLaufLesen();
+    this.updateStatus();
+    await this.refreshViews();
   }
 
   /** Meldung nach einem Lauf mit Fehlern - „Details“ oeffnet den letzten Lauf. */

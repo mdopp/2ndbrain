@@ -1,7 +1,7 @@
 import { ItemView, Notice, WorkspaceLeaf, setIcon } from "obsidian";
 import type SecondBrainPlugin from "../main";
 import { nachziehenText } from "../core/inarbeit";
-import { zeitText } from "../core/automatik";
+import { laufText, zeitText } from "../core/automatik";
 import { addDays } from "../core/datum";
 import {
   FOKUS_HOECHSTENS, FokusThema, FokusZeile, RANG_OHNE_NUMMER, SPIEGEL, TerminZeit, ZEIT_TAGE, fokusFuer, fokusThemen,
@@ -108,7 +108,8 @@ export class TodayView extends ItemView {
     head.createEl("h3", { text: `Heute · ${weekdayDate(today)}` });
     const tools = head.createDiv({ cls: "sb-tools" });
     if (this.plugin.isDesktop) {
-      this.iconButton(tools, "refresh-cw", this.plugin.engine.busy ? "Automatik läuft …" : "Automatik jetzt",
+      this.iconButton(tools, "refresh-cw", this.plugin.autoStand ? `Automatik ${laufText(this.plugin.autoStand)}`
+                      : this.plugin.engine.busy ? "Die Engine arbeitet …" : "Automatik jetzt",
                       () => void this.plugin.runAutomatik(true));
     }
     this.iconButton(tools, "search", "Sofortsuche: Thema oder Person", () => this.plugin.openQuickLook());
@@ -119,7 +120,13 @@ export class TodayView extends ItemView {
     status.createSpan({ cls: `sb-dot ${llm.ok ? "sb-ok" : "sb-off"}` });
     status.createSpan({ text: llm.ok ? "Modell bereit" : `Modell aus (${llm.detail})` });
     const last = this.plugin.lastAuto;
-    if (last) {                                   // Klick: der letzte Lauf mit allen Schritten und Meldungen
+    const laeuft = this.plugin.autoStand;
+    if (laeuft) {                                 // sie laeuft: das zeigen - nicht den alten Lauf mit seinem Fehler
+      status.appendText(" · ");
+      const s = status.createSpan({ cls: "sb-auto-laeuft", text: `Automatik ${laufText(laeuft)}`,
+                                    attr: { "aria-label": last ? `Davor: ${zeitText(last.at)}` : "Erster Lauf" } });
+      setIcon(s.createSpan({ cls: "sb-dreht" }), "loader-2");
+    } else if (last) {                            // Klick: der letzte Lauf mit allen Schritten und Meldungen
       const fehler = !last.result ? "ohne Ergebnis" : last.result.ok === false ? "mit Fehlern" : "";
       status.appendText(" · ");
       const a = status.createEl("a", { cls: "sb-auto-link", href: "#",

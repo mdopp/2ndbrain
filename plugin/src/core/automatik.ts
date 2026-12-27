@@ -95,6 +95,26 @@ export const SCHRITT_NAMEN: Record<string, string> = {
 
 export const schrittName = (step: string): string => SCHRITT_NAMEN[step] ?? step;
 
+/** Eine laufende Automatik: seit wann, bei welchem Schritt ("" = unbekannt, etwa gerade gestartet). */
+export interface LaufStand { seit: Date; schritt: string }
+export const SPERRE_MAX_MS = 30 * 60_000;
+
+/** Die Sperrdatei der Engine lesen (`<pid> <Beginn> auto schritt=<name>`, auto.sperre_schritt): laeuft gerade eine
+ *  Automatik - auch eine aus der Aufgabenplanung? Andere Sperren (das Plugin beim Schreiben, ein Befehl) und eine
+ *  Sperre, die laenger als 30 Minuten nicht erneuert wurde, zaehlen nicht. */
+export function laufStand(inhalt: string | null, alterMs: number): LaufStand | null {
+  if (!inhalt || alterMs > SPERRE_MAX_MS) return null;
+  const m = /^\d+ (\S+) auto schritt=(\S*)/u.exec(inhalt.trim());
+  if (!m) return null;
+  const seit = new Date(m[1]);
+  return Number.isNaN(seit.getTime()) ? null : { seit, schritt: m[2] === "start" ? "" : m[2] };
+}
+
+/** „läuft seit 10:30 – Nachbereiten“ */
+export function laufText(s: LaufStand, jetzt = new Date()): string {
+  return `läuft seit ${zeitText(s.seit, jetzt)}${s.schritt ? ` – ${schrittName(s.schritt)}` : ""}`;
+}
+
 export function gescheitert(r: AutoErgebnis | null): AutoSchritt[] {
   return (r?.steps ?? []).filter((s) => !s.ok);
 }

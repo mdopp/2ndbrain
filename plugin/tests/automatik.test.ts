@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  AutoErgebnis, LetzterLauf, auswerten, bericht, datumZeit, gescheitert, hinweis, letzterLauf, neueFehler,
+  AutoErgebnis, LetzterLauf, auswerten, bericht, datumZeit, gescheitert, hinweis, laufStand, laufText, letzterLauf, neueFehler,
   ohneGeheimnis, schrittName, zeitText,
 } from "../src/core/automatik";
 
@@ -53,6 +53,15 @@ test("Hinweise: bekannte Fälle mit Ausweg, der erste Treffer gilt, Unbekanntes 
   const h = (step: string, detail: string, traceback?: string) => hinweis({ step, ok: false, detail, traceback });
   assert.match(h("kalender", KALENDER_FEHLT) ?? "", /Einstellungen → 2ndBrain → Kalender.*je Gerät/s);
   assert.match(h("kalender", "ERROR fetching calendar: HTTPError: HTTP Error 404: Not Found") ?? "", /lehnt die Adresse ab/);
+  // läuft sie gerade? - aus der Sperrdatei der Engine; andere Sperren und alte zählen nicht
+  const stand = laufStand("4711 2026-12-15T10:30:00 auto schritt=nachbereiten\n", 60_000);
+  assert.equal(stand?.schritt, "nachbereiten");
+  assert.equal(laufText(stand!, new Date("2026-12-15T10:45:00")), "läuft seit 10:30 – Nachbereiten");
+  assert.equal(laufText(laufStand("4711 2026-12-15T10:30:00 auto schritt=start", 0)!, new Date("2026-12-15T10:31:00")), "läuft seit 10:30");
+  assert.equal(laufStand("4711 2026-12-15 (Obsidian-Plugin)\n", 1000), null);
+  assert.equal(laufStand("4711 2026-12-15T10:30:00\n", 1000), null);
+  assert.equal(laufStand("4711 2026-12-15T10:30:00 auto schritt=stand\n", 31 * 60_000), null);
+  assert.equal(laufStand(null, 0), null);
   // eine alte Engine meldet nur die Ausnahme: das Zertifikat ist kein "gerade nicht erreichbar"
   assert.match(h("kalender", "ERROR fetching calendar: URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed>") ?? "",
                /vergeht nicht von selbst.*Engine aktualisieren/s);

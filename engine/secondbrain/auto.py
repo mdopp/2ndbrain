@@ -94,6 +94,17 @@ def acquire_lock() -> bool:
     return True
 
 
+def sperre_schritt(name: str, seit: float) -> None:
+    """Den laufenden Schritt in die Sperre schreiben: `<pid> <Beginn des Laufs> auto schritt=<name>`. Das Plugin
+    zeigt daraus "Automatik läuft – <Schritt>" (auch fuer Laeufe aus der Aufgabenplanung), und die Sperre bleibt
+    frisch, solange der Lauf vorankommt - ein langer Lauf gilt nicht nach 30 Minuten als verwaist."""
+    try:
+        LOCK_FILE.write_text(f"{os.getpid()} {datetime.fromtimestamp(seit).isoformat(timespec='seconds')} auto schritt={name}\n",
+                             encoding="utf-8", newline="\n")
+    except OSError:
+        pass
+
+
 def release_lock() -> None:
     try:
         LOCK_FILE.unlink()
@@ -482,6 +493,7 @@ def run(*, only: set[str] | None = None, dry_run: bool = False, force: bool = Fa
         return {"ok": True, "skipped": "laeuft bereits (Sperre aktiv)", "steps": []}
     started = time.time()
     try:
+        sperre_schritt("start", started)
         if llm_status is None:
             import modell
             llm_status = modell.available()
@@ -496,6 +508,7 @@ def run(*, only: set[str] | None = None, dry_run: bool = False, force: bool = Fa
                 steps.append({"step": name, "ok": True, "skipped": True, "detail": "Intervall"})
                 continue
             t0 = time.time()
+            sperre_schritt(name, started)
             try:
                 # Schritte melden sich auf stdout - das gehoert nach stderr,
                 # stdout traegt bei --json nur das Ergebnis.

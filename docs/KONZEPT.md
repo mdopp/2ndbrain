@@ -636,7 +636,11 @@ ihre eigenen Schritte, das Plugin rechnet damit am Handy. `2ndbrain plugin-vergl
 eigenen Vault, dass beide dasselbe liefern. Den Chat rechnet nur das Plugin.
 
 **Schreiben, während die Engine läuft.** Die Sperre der Automatik (`.2ndbrain/daten/.auto.lock`) sorgt
-dafür, dass nur ein Engine-Lauf zur Zeit rechnet. Das Plugin wartet auf sie nicht mehr für jede Notiz:
+dafür, dass nur ein Engine-Lauf zur Zeit rechnet. Seit 0.14.3 schreibt die Automatik vor jedem Schritt
+`<pid> <Beginn> auto schritt=<name>` hinein (`auto.sperre_schritt`): die Sperre bleibt frisch, solange der Lauf
+vorankommt, und das Plugin liest daraus alle paar Sekunden „Automatik läuft seit … – <Schritt>“ für „Heute“ und
+die Statusleiste – statt des letzten Laufs mit seinem alten Fehler, auch für Läufe aus der Aufgabenplanung. Das
+Plugin wartet auf sie nicht mehr für jede Notiz:
 Gefährlich ist nur eine Notiz, die die Engine liest, lange rechnen lässt und dann aus dem alten Stand
 zurückschreibt. Das tut allein die Nachbereitung mit ihrem Termin; sie trägt ihn, solange das Modell
 rechnet, in `.2ndbrain/daten/.in-arbeit.json` ein (`inarbeit.py`) und überschreibt ihn nicht, wenn er sich
